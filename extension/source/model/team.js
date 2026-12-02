@@ -47,6 +47,15 @@ class Team {
 
 		/** @private @type {[ObservedPlayer]} */
 		this._observedPlayers;
+
+		/** @type {Number} the current transfer balance */
+		this.transferBalance;
+
+		/** @type {Number} the current transfer market balance */
+		this.transfermarketBalance;
+
+		/** @type {Number} the current auction market balance */
+		this.auctionmarketBalance;
 	}
 
 	/**
@@ -330,6 +339,7 @@ class Team {
 		let stadium = this.stadium;
 		let winBonusPerLeagueMatchDay = this.calculateWinBonusPerLeagueMatchDay(viewSettings.leagueRanking, this.league.size);
 		for (let season = selectedSeason; season < (selectedSeason + Options.forecastSeasons); season++) {
+			let seasonStartBalance = accountBalance;
 			for (let zat = 1; zat <= SEASON_MATCH_DAYS; zat++) {
 				let balancedMatchDay = balancedMatchDays.find(matchDay => matchDay.season === season && matchDay.zat === zat);
 				if (!balancedMatchDay) {
@@ -359,6 +369,16 @@ class Team {
 									accountBalance += winBonusPerLeagueMatchDay;
 								} else {
 									balancedMatchDay.winBonus = undefined;
+								}
+								if (balancedMatchDay.zat === SEASON_MATCH_DAYS) {
+									accountBalance += this.calculateTaxes(balancedMatchDay,
+										seasonStartBalance, accountBalance,
+										balancedMatchDays
+											.filter(matchDay => matchDay.season === season)
+											.reduce((sum, matchDay) => sum + (matchDay.transferBalance || 0), 0),
+										season === selectedSeason
+									);
+									seasonStartBalance = accountBalance;
 								}
 								balancedMatchDay.accountBalance = accountBalance;
 								resolve(balancedMatchDay);
@@ -474,13 +494,15 @@ class Team {
 
 	/**
 	 * Returns the transfer booking based on observed players.
+	 * Transfer bookings and balance are stored to the match day.
 	 *
 	 * @param {MatchDay} matchDay
 	 * @param {[SquadPlayer]} players
 	 * @returns {Number} the income
 	 */
-	calculateTransferBookings (matchDay, players) {
+	calculateTransferBookings (matchDay, players = this.squadPlayers) {
 		let transferBookings = 0;
+		matchDay.transferBalance = 0;
 		this.observedPlayers.filter(player => player.type === ObservationType.TRANSFER && player.matchDay.equals(matchDay)).forEach(player => {
 			let bookingValue = player.transferPrice || player.marketValue;
 			let squadPlayer = players.find(squadPlayer => squadPlayer.id === player.id);
@@ -496,7 +518,9 @@ class Team {
 						bookingValue = Math.round(squadPlayer.marketValue * 100 / 75);
 						break;
 				}
+				matchDay.transferBalance += (bookingValue - squadPlayer.marketValue);
 			} else {
+				matchDay.transferBalance += (bookingValue - player.marketValue) * -1;
 				bookingValue *= -1;
 			}
 			matchDay.otherBookings = matchDay.otherBookings || {};
@@ -538,6 +562,35 @@ class Team {
 		}
 		leagueMatchDays = this.matchDays.filter(matchDay => matchDay.season === leagueMatchDays[0].season && matchDay.competition === Competition.LEAGUE);
 		return Math.round((WIN_BONUS_BY_RANKING[leagueSize][leagueRanking - 1] * WIN_BONUS) / leagueMatchDays.length);
+	}
+
+	/**
+	 * Calculates the season taxes and stores all tax components on the match day.
+	 *
+	 * @param {MatchDay} matchDay
+	 * @param {Number} startBalance
+	 * @param {Number} currentBalance
+	 * @param {Number} plannedTransferBalance
+	 * @param {Boolean} firstSeason
+	 * @returns {Number} negative tax amount
+	 */
+	calculateTaxes (matchDay, startBalance, currentBalance, plannedTransferBalance = 0, firstSeason = false) {
+		let transferBalance = (firstSeason ? this.transferBalance || 0 : 0) + plannedTransferBalance;
+		let transfermarketBalance = firstSeason ? this.transfermarketBalance || 0 : 0;
+		let auctionmarketBalance = firstSeason ? this.auctionmarketBalance || 0 : 0;
+
+		matchDay.taxStartBalance = startBalance;
+		matchDay.accountBalanceBeforeTaxes = currentBalance;
+		matchDay.taxTransferBalance = transferBalance;
+		matchDay.taxTransfermarketBalance = transfermarketBalance;
+		matchDay.taxAuctionmarketBalance = auctionmarketBalance;
+		matchDay.taxBase = currentBalance - startBalance
+			+ transferBalance + transfermarketBalance + auctionmarketBalance;
+
+		let rate = Object.entries(TAX_STEPS).reverse().find(rate => matchDay.taxBase >= rate[0])?.[1] || 0;
+		let taxes = Math.round(Math.max(0, matchDay.taxBase) * rate);
+		matchDay.taxes = taxes === 0 ? 0 : -taxes;
+		return matchDay.taxes;
 	}
 
 	/**

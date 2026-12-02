@@ -216,6 +216,9 @@ Page.ShowteamSeason = class extends Page {
 							if (day.otherBookings) Object.entries(day.otherBookings).forEach(([label, value]) => {
 								HtmlUtil.appendLabelValueElement(balancePopup, label, value.toLocaleString(), value >= 0 ? STYLE_POSITIVE : STYLE_NEGATIVE);
 							});
+							if (day.zat === SEASON_MATCH_DAYS && day.taxes) {
+								HtmlUtil.appendLabelValueElement(balancePopup, 'Steuern', day.taxes.toLocaleString(), STYLE_NEGATIVE);
+							}
 
 							balanceCell.appendChild(balancePopup);
 							balanceCell.classList.add('balance');

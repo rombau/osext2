@@ -122,6 +122,30 @@ class MatchDay {
 
 		/** @type {Number} the account balance after this match day */
 		this.accountBalance;
+
+		/** @type {Number} the transfer balance of this match day */
+		this.transferBalance;
+
+		/** @type {Number} the taxable transfer balance for the season */
+		this.taxTransferBalance;
+
+		/** @type {Number} the taxable transfer market balance for the season */
+		this.taxTransfermarketBalance;
+
+		/** @type {Number} the taxable auction market balance for the season */
+		this.taxAuctionmarketBalance;
+
+		/** @type {Number} the season start balance used for tax calculation */
+		this.taxStartBalance;
+
+		/** @type {Number} the account balance before taxes */
+		this.accountBalanceBeforeTaxes;
+
+		/** @type {Number} the tax base for the season */
+		this.taxBase;
+
+		/** @type {Number} the taxes for the season */
+		this.taxes;
 	}
 
 	/**

@@ -304,6 +304,27 @@ describe('Team', () => {
 		expect(team.calculateYouthSupport(matchDay, team.youthPlayers, viewSettings)).toEqual(-0);
 	});
 
+	it('should calculate taxes', () => {
+
+		let matchDay = new MatchDay(16, SEASON_MATCH_DAYS);
+
+		team.transferBalance = 2000000;
+		team.transfermarketBalance = 1000000;
+		team.auctionmarketBalance = 1000000;
+
+		expect(team.calculateTaxes(matchDay, 4000000, 3000000)).toEqual(0);
+		expect(team.calculateTaxes(matchDay, 4000000, 4000000)).toEqual(0);
+		expect(team.calculateTaxes(matchDay, 4000000, 7000000)).toEqual(-150000);
+		expect(team.calculateTaxes(matchDay, 4000000, 10000000)).toEqual(-600000);
+		expect(team.calculateTaxes(matchDay, 4000000, 14000000)).toEqual(-2000000);
+		expect(team.calculateTaxes(matchDay, 4000000, 19000000)).toEqual(-4500000);
+		expect(team.calculateTaxes(matchDay, 4000000, 24000000)).toEqual(-8000000);
+		expect(team.calculateTaxes(matchDay, 4000000, 30000000)).toEqual(-13000000);
+		expect(team.calculateTaxes(matchDay, 4000000, 4000000, 4000000)).toEqual(-200000);
+		expect(team.calculateTaxes(matchDay, 4000000, 8000000, -1000000)).toEqual(-150000);
+		expect(team.calculateTaxes(matchDay, 4000000, 4000000, 0, true)).toEqual(-200000);
+	});
+
 	describe('should return squad salary', () => {
 
 		/** @type {MatchDay} */
@@ -620,8 +641,9 @@ describe('Team', () => {
 		observedPlayer.marketValue = 4057261;
 		team.observedPlayers.push(observedPlayer);
 
-		expect(team.calculateTransferBookings(matchDay, team.squadPlayers)).toEqual(-4057261);
+		expect(team.calculateTransferBookings(matchDay)).toEqual(-4057261);
 		expect(matchDay.otherBookings['Transfer']).toEqual(-4057261);
+		expect(matchDay.transferBalance).toEqual(0);
 
 		matchDay = new MatchDay(16, 1); // zat 1
 
@@ -629,8 +651,17 @@ describe('Team', () => {
 		team.squadPlayers[0].id = 1;
 		team.squadPlayers[0].marketValue = 4000000;
 
-		expect(team.calculateTransferBookings(matchDay, team.squadPlayers)).toEqual(4000000);
+		expect(team.calculateTransferBookings(matchDay)).toEqual(4000000);
 		expect(matchDay.otherBookings['Transfer']).toEqual(4000000);
+		expect(matchDay.transferBalance).toEqual(0);
+
+		matchDay = new MatchDay(16, 1); // zat 1
+
+		observedPlayer.transferPriceType = TransferPrice.MAX;
+
+		expect(team.calculateTransferBookings(matchDay)).toEqual(5333333);
+		expect(matchDay.otherBookings['Transfer']).toEqual(5333333);
+		expect(matchDay.transferBalance).toEqual(1333333);
 	});
 
 	it('should not return physio costs for awarded players', () => {

@@ -109,6 +109,15 @@ const OSC_FIXTURES = {
 	71: 'Finale'
 };
 
+const TAX_STEPS = {
+	3000000: 0.05,
+	6000000: 0.1,
+	10000000: 0.2,
+	15000000: 0.3,
+	20000000: 0.4,
+	25000000: 0.5
+};
+
 /** Style constants */
 
 const STYLE_FORECAST = 'osext-forecast';
